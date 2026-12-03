@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.27.1",
-    "incur": "0.3.13",
+    "incur": "0.7.1",
     "viem": "^2.48.2"
   },
   "homepage": "https://splits.org",

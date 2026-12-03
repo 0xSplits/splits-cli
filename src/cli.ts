@@ -63,7 +63,22 @@ const { version: cliVersion } = JSON.parse(
 const cli = Cli.create("splits", {
   version: cliVersion,
   description: "Splits CLI — programmatic access to the Splits platform",
+  // incur defaults to progressive discovery (4 meta tools); list every command as its own tool instead.
+  mcp: { tools: { discovery: "direct" } },
+  // incur checks npm for a newer version by default; keep the CLI from making that call.
+  update: false,
 });
+
+// MCP tool annotations. A write is destructive when it changes or removes state that already
+// exists: it deletes, archives, revokes, cancels, removes, clears, or overwrites something.
+// Any other write is additive, such as creating a record, a proposal, a job, or a key.
+const readOnlyTool = { annotations: { readOnlyHint: true } };
+const additiveTool = {
+  annotations: { readOnlyHint: false, destructiveHint: false },
+};
+const destructiveTool = {
+  annotations: { readOnlyHint: false, destructiveHint: true },
+};
 
 const nonProdOnly = <Shape extends z.ZodRawShape>(shape: Shape): Shape =>
   (IS_PROD_BUILD ? {} : shape) as Shape;
@@ -281,6 +296,7 @@ const auth = Cli.create("auth", {
 });
 
 auth.command("whoami", {
+  mcp: readOnlyTool,
   description:
     "Show the current org, the API key name and scopes, and the user the key acts as. " +
     "`user.kind` is AGENT when the key belongs to an agent. " +
@@ -721,6 +737,7 @@ const browserLoginOptions = loginOptions.extend({
 });
 
 auth.command("login", {
+  mcp: destructiveTool,
   description:
     "Save a Splits API key as a workspace in the local config (~/.splits/config.json, mode 0600) " +
     "and make it the active workspace. Without --api-key or stdin, starts a browser login: " +
@@ -814,6 +831,7 @@ auth.command("login", {
 });
 
 auth.command("login-start", {
+  mcp: additiveTool,
   description:
     "Start a browser login without waiting for it, for MCP clients and agents that cannot block. " +
     "Pass clientName with the product name of the app the person is using to talk to you " +
@@ -837,6 +855,7 @@ auth.command("login-start", {
 });
 
 auth.command("login-status", {
+  mcp: destructiveTool,
   description:
     "Wait for a browser login started by `auth login-start` or `workspace create` until the person " +
     "approves or denies it, or it expires (10 minutes after it started). Once approved, saves the API key " +
@@ -910,6 +929,7 @@ auth.command("login-status", {
 });
 
 auth.command("workspaces", {
+  mcp: readOnlyTool,
   description:
     "List the workspaces saved by `splits auth login`, with the org each one belongs to " +
     "and which one is active. API keys are never returned.",
@@ -919,6 +939,7 @@ auth.command("workspaces", {
 });
 
 auth.command("use", {
+  mcp: destructiveTool,
   description:
     "Make a saved workspace the active one. Commands run in the active workspace unless " +
     "--workspace or SPLITS_WORKSPACE names another, or SPLITS_API_KEY is set.",
@@ -931,6 +952,7 @@ auth.command("use", {
 });
 
 auth.command("logout", {
+  mcp: destructiveTool,
   description:
     "Remove a saved workspace (its API key and API URL override) from the local config. " +
     "Without an alias, removes the active workspace. When the active workspace is removed " +
@@ -954,6 +976,7 @@ auth.command("logout", {
 });
 
 auth.command("create-key", {
+  mcp: additiveTool,
   description:
     "Generate a new local Ethereum EOA and add it to ~/.splits/config.json (mode 0600). " +
     "The key is used by `splits transactions sign` to approve multisig transactions locally. " +
@@ -1043,6 +1066,7 @@ auth.command("create-key", {
 });
 
 auth.command("delete-key", {
+  mcp: destructiveTool,
   description:
     "Remove a local EOA signing key from ~/.splits/config.json. The address can be omitted " +
     "when only one key is saved. " +
@@ -1063,6 +1087,7 @@ auth.command("delete-key", {
 });
 
 auth.command("import-key", {
+  mcp: additiveTool,
   description:
     "Import an existing Ethereum private key into the local config, next to any keys already saved. " +
     "Importing an address that is already saved changes nothing. " +
@@ -1127,6 +1152,7 @@ auth.command("import-key", {
 });
 
 auth.command("register-signer", {
+  mcp: additiveTool,
   description:
     "Register an EOA address with the Splits backend so it can be attached " +
     "to smart accounts as a signer. Idempotent — re-running with the same " +
@@ -1170,6 +1196,7 @@ auth.command("register-signer", {
 });
 
 auth.command("signers", {
+  mcp: readOnlyTool,
   description:
     "List EOA signers registered under the acting user. Returns the ids " +
     "needed by `splits accounts update-signers --add-eoa-signer-ids` plus " +
@@ -1275,6 +1302,7 @@ const toWorkspaceInput = (
 });
 
 workspace.command("create", {
+  mcp: additiveTool,
   description:
     "Create a new Splits workspace that the person owns and approves in the browser. Use this whenever " +
     "a person is in the conversation. Opens the approval page " +
@@ -1317,6 +1345,7 @@ workspace.command("create", {
 });
 
 workspace.command("create-agent-owned", {
+  mcp: additiveTool,
   description:
     "Create a new Splits workspace that this agent owns. No browser, no person approves: it is created at " +
     "once, this agent is its only owner, and its API key has every scope. Use it only when the person " +
@@ -1398,7 +1427,12 @@ const accounts = Cli.create("accounts", {
 });
 
 accounts.command("list", {
-  description: "List accounts in your org",
+  mcp: readOnlyTool,
+  description:
+    "List the org's accounts in one response: each one's id, name, address, type, role, isArchived, and createdAt. " +
+    "Archived accounts are left out unless --include-archived is set. " +
+    "Automation accounts, the root account, and imported accounts are never listed; use 'automations list' and 'accounting imports list' for those. " +
+    "For one account by address, use 'accounts get'.",
   env: authEnv,
   options: workspaceOption.extend({
     includeArchived: z
@@ -1416,7 +1450,11 @@ accounts.command("list", {
 });
 
 accounts.command("get", {
-  description: "Get account details by address",
+  mcp: readOnlyTool,
+  description:
+    "Get one of the org's accounts by address, with the same fields as an 'accounts list' row: id, name, type, role, isArchived, and createdAt. " +
+    "Archived accounts are returned too; an imported account is an error, so use 'accounting imports list' for those. " +
+    "For the account's balances, signers, or chains, use 'accounts balances', 'accounts signers', or 'accounts chains'.",
   env: authEnv,
   options: workspaceOption,
   args: z.object({
@@ -1429,6 +1467,7 @@ accounts.command("get", {
 });
 
 accounts.command("balances", {
+  mcp: readOnlyTool,
   description:
     "Get token balances for an account. Earn vault rows include an earn object with the underlying asset and the amount the shares redeem for.",
   env: authEnv,
@@ -1468,6 +1507,7 @@ accounts.command("balances", {
 });
 
 accounts.command("chains", {
+  mcp: readOnlyTool,
   description:
     "List every chain Splits supports, with whether this account's signers are in sync on each. " +
     "For the networks enabled on the org, use 'accounts networks'.",
@@ -1483,6 +1523,7 @@ accounts.command("chains", {
 });
 
 accounts.command("signers", {
+  mcp: readOnlyTool,
   description:
     "List passkey and EOA signers (with current threshold) for a subaccount. " +
     "EOA ids here identify signers on this account and are used by " +
@@ -1500,6 +1541,7 @@ accounts.command("signers", {
 });
 
 accounts.command("archive", {
+  mcp: destructiveTool,
   description:
     "Archive a subaccount by address. Fails if the account has pending state changes. Requires owner-scoped API key.",
   env: authEnv,
@@ -1516,6 +1558,7 @@ accounts.command("archive", {
 });
 
 accounts.command("unarchive", {
+  mcp: additiveTool,
   description:
     "Unarchive a previously archived subaccount by address. " +
     "Fails if the account has required state updates pending. Requires owner-scoped API key.",
@@ -1533,6 +1576,7 @@ accounts.command("unarchive", {
 });
 
 accounts.command("rename", {
+  mcp: destructiveTool,
   description:
     "Rename a subaccount by address. Name max 255 chars, trimmed. Requires owner-scoped API key, except for an imported account, which any member's write-scoped key can rename.",
   env: authEnv,
@@ -1557,6 +1601,7 @@ accounts.command("rename", {
 });
 
 accounts.command("create", {
+  mcp: additiveTool,
   description:
     "Create a new subaccount with specified signers and threshold. " +
     "The subaccount is deployed with your org's treasury account as its onchain owner; " +
@@ -1611,6 +1656,7 @@ accounts.command("create", {
 });
 
 accounts.command("deploy", {
+  mcp: additiveTool,
   description:
     "Create a deploy-only proposal for an existing account on an enabled network. " +
     "The proposal makes a zero-value call to the account itself, so no funds move. " +
@@ -1661,6 +1707,7 @@ const parseTypedData = (
 };
 
 accounts.command("sign-message", {
+  mcp: additiveTool,
   description:
     "Sign a message as the smart account (ERC-1271) with a local EOA saved by " +
     "`splits auth create-key` or `splits auth import-key`. This can authorize " +
@@ -1760,6 +1807,7 @@ accounts.command("sign-message", {
 });
 
 accounts.command("update-signers", {
+  mcp: additiveTool,
   description:
     "Propose adding or removing signers (passkeys and/or EOAs) and/or changing the threshold on a subaccount. " +
     "EOA adds reference ids returned by `splits auth register-signer`; register the address first, then attach " +
@@ -1851,6 +1899,7 @@ accounts.command("update-signers", {
 });
 
 accounts.command("networks", {
+  mcp: readOnlyTool,
   description:
     "List the networks enabled on the org, which every account operates on. " +
     "Also returns the add-networks proposal still pending, if any, with the chains it adds and its signUrl. " +
@@ -1864,6 +1913,7 @@ accounts.command("networks", {
 });
 
 accounts.command("add-networks", {
+  mcp: additiveTool,
   description:
     "Add networks to every account in the org. Networks already on the org are kept. " +
     "When an account needs an onchain change on a new network (a deployment or a signer sync), " +
@@ -1897,6 +1947,7 @@ accounts.command("add-networks", {
 });
 
 accounts.command("remove-networks", {
+  mcp: destructiveTool,
   description:
     "Remove networks from every account in the org. Takes effect right away and needs no signature; nothing happens onchain. " +
     "When the org's accounts hold tokens on a removed network, it is refused unless --confirm-funds-on-removed-networks is passed. " +
@@ -2036,6 +2087,7 @@ const reports = Cli.create("reports", {
 });
 
 reports.command("list", {
+  mcp: readOnlyTool,
   description:
     "List the 50 most recent reports generated for your org, newest first. " +
     "A ready report carries a downloadUrl you can fetch directly.",
@@ -2048,6 +2100,7 @@ reports.command("list", {
 });
 
 reports.command("generate", {
+  mcp: destructiveTool,
   description:
     "Generate a report and return its download URL, or write it to disk with --out. " +
     "Waits for reports large enough to be queued, up to --timeout. " +
@@ -2247,6 +2300,7 @@ reports.command("generate", {
 });
 
 reports.command("job", {
+  mcp: readOnlyTool,
   description:
     "Check a queued report. Returns its download URL once the file is written. " +
     "Report jobs do not retry, so failed is final.",
@@ -2268,6 +2322,7 @@ const lots = Cli.create("lots", {
 });
 
 lots.command("list", {
+  mcp: readOnlyTool,
   description:
     "List tax lots, one page at a time. Use this to find the lot id, target key, " +
     "anchor transfer, or transfer id an assertion needs to name.",
@@ -2355,6 +2410,7 @@ lots.command("list", {
 });
 
 lots.command("assertions", {
+  mcp: readOnlyTool,
   description:
     "List the assertions written against a lot, oldest first, with the value each one replaced. " +
     "Pages with --cursor; a null nextCursor means the last page. An unknown lot reads as empty.",
@@ -2411,6 +2467,7 @@ const assertionTarget = {
 };
 
 assertions.command("seed", {
+  mcp: destructiveTool,
   description:
     "Seed opening inventory: a lot that predates Splits custody. " +
     "Requires unit price, acquisition time, and quantity together. " +
@@ -2454,6 +2511,7 @@ assertions.command("seed", {
 });
 
 assertions.command("edit", {
+  mcp: destructiveTool,
   description:
     "Correct a lot the engine derived, naming it by the transfer it opened from. " +
     "Asserts at least one of unit price, acquisition time, or origin lot. " +
@@ -2509,6 +2567,7 @@ assertions.command("edit", {
 });
 
 assertions.command("revoke", {
+  mcp: destructiveTool,
   description:
     "Withdraw an earlier assertion, returning the lot to what the engine derived. " +
     "Names exactly one of --target-key (a seed), --source-transfer-id (an edit), or --transfer-id (a designation).",
@@ -2561,6 +2620,7 @@ assertions.command("revoke", {
 });
 
 assertions.command("designate", {
+  mcp: destructiveTool,
   description:
     "Mark an inbound transfer as drawing from seeded inventory, so it carries basis " +
     "from the seed instead of opening a fresh lot at the transfer's price. A seed becomes a lot only once an inbound is designated against it.",
@@ -2584,6 +2644,7 @@ assertions.command("designate", {
 });
 
 assertions.command("bulk", {
+  mcp: destructiveTool,
   description:
     "Write up to 250 assertions from a JSON file, as one atomic insert: a rejected row leaves nothing behind. " +
     "The file holds an array of assertion objects, each shaped like the body the single-assertion commands send " +
@@ -2628,6 +2689,7 @@ const ACCOUNT_TYPES = [
 ] as const;
 
 categories.command("list", {
+  mcp: readOnlyTool,
   description:
     "List the org's categories, with their account type and system key.",
   env: authEnv,
@@ -2649,6 +2711,7 @@ categories.command("list", {
 });
 
 categories.command("create", {
+  mcp: additiveTool,
   description:
     "Add a category. Labels are unique among the org's active categories. " +
     "Only income and expense categories reach the P&L.",
@@ -2678,6 +2741,7 @@ categories.command("create", {
 });
 
 categories.command("update", {
+  mcp: destructiveTool,
   description:
     "Rename a category, change its account type, or set or clear its code. Pass at least one. " +
     "Renaming keeps every rule and override pointing at it.",
@@ -2725,6 +2789,7 @@ categories.command("update", {
 });
 
 categories.command("archive", {
+  mcp: destructiveTool,
   description:
     "Archive a category. Rules and overrides that point at it keep resolving to it; re-point them to move those transfers.",
   env: authEnv,
@@ -2784,6 +2849,7 @@ const ruleConditionOptions = {
 };
 
 rules.command("list", {
+  mcp: readOnlyTool,
   description:
     "List the org's rules, with each counterparty's contact label when there is one.",
   env: authEnv,
@@ -2795,6 +2861,7 @@ rules.command("list", {
 });
 
 rules.command("create", {
+  mcp: additiveTool,
   description:
     "Add a rule. Sets a direction, a target category, and at least one condition. " +
     "A rule with the same direction and conditions as an existing one is rejected.",
@@ -2826,6 +2893,7 @@ rules.command("create", {
 });
 
 rules.command("update", {
+  mcp: destructiveTool,
   description:
     "Change a rule's direction, category, or conditions. Omitted fields stay as they are; --clear removes conditions.",
   env: authEnv,
@@ -2883,6 +2951,7 @@ rules.command("update", {
 });
 
 rules.command("delete", {
+  mcp: destructiveTool,
   description:
     "Delete a rule. Transfers it categorized fall back to the next most specific rule or the default.",
   env: authEnv,
@@ -2947,6 +3016,7 @@ const writeCategoryAssertions = (
 };
 
 categorize.command("set", {
+  mcp: destructiveTool,
   description:
     "Put transfers or accrual lots in a category. Internal, bridge, swap, and Earn transfers are rejected. " +
     "To categorize every transfer with an address, write a rule instead.",
@@ -2973,6 +3043,7 @@ categorize.command("set", {
 });
 
 categorize.command("revoke", {
+  mcp: destructiveTool,
   description:
     "Remove the override on transfers or accrual lots, so rules and defaults categorize them again.",
   env: authEnv,
@@ -2991,6 +3062,7 @@ categorize.command("revoke", {
 });
 
 categorize.command("bulk", {
+  mcp: destructiveTool,
   description:
     `Write up to ${CATEGORY_ASSERTION_BULK_LIMIT} overrides from a JSON file, as one atomic insert: a rejected row leaves nothing behind. ` +
     "The file holds an array of { kind: 'set' | 'revoke', targetKind: 'transfer' | 'accrual_lot', targetId, categoryId? }; " +
@@ -3025,6 +3097,7 @@ const imports = Cli.create("imports", {
 });
 
 imports.command("create", {
+  mcp: additiveTool,
   description:
     "Import an address the org held before Splits, so its history feeds lot accounting. " +
     "Queues a per-chain backfill; poll it with 'accounting imports status'. " +
@@ -3060,7 +3133,11 @@ imports.command("create", {
 });
 
 imports.command("list", {
-  description: "List imported accounts and their cutoff dates",
+  mcp: readOnlyTool,
+  description:
+    "List the org's imported accounts that are not archived, in one response: each one's id, name, address, createdAt, " +
+    "importCutoffAt (activity after it is left out of the history), and importStatus rolled up across its chains (indexing, completed, or failed). " +
+    "For the per-chain backfill of one import, use 'accounting imports status'.",
   env: authEnv,
   options: workspaceOption,
   async run({ env: processEnv, options }) {
@@ -3070,6 +3147,7 @@ imports.command("list", {
 });
 
 imports.command("status", {
+  mcp: readOnlyTool,
   description:
     "Check the per-chain backfill for an import. Name the same chains the import was created with.",
   env: authEnv,
@@ -3102,8 +3180,10 @@ const recompute = Cli.create("recompute", {
 });
 
 recompute.command("current", {
+  mcp: readOnlyTool,
   description:
-    "Read the recompute in flight or most recently settled for the org. A null job means lots are current.",
+    "Read the recompute in flight or most recently settled for the org. A null job means lots are current. " +
+    "Use this to check whether lots are current or to find a job id; to follow a job id you already have, use 'accounting recompute job'.",
   env: authEnv,
   options: workspaceOption,
   async run({ env: processEnv, options }) {
@@ -3113,8 +3193,10 @@ recompute.command("current", {
 });
 
 recompute.command("job", {
+  mcp: readOnlyTool,
   description:
-    "Poll a recompute. Status 'unknown' still means settled. A non-null nextJobId means a write landed mid-run: poll that job next.",
+    "Poll a recompute. Status 'unknown' still means settled. A non-null nextJobId means a write landed mid-run: poll that job next. " +
+    "Use this when you have a job id; without one, use 'accounting recompute current'.",
   env: authEnv,
   options: workspaceOption,
   args: z.object({
@@ -3127,9 +3209,11 @@ recompute.command("job", {
 });
 
 recompute.command("run", {
+  mcp: additiveTool,
   description:
     "Queue a full lot recompute. Writes already queue one, so this is only for forcing a rebuild. " +
-    "Returns the running job instead of queueing a second. Requires a write-scoped key.",
+    "Returns the running job instead of queueing a second. Requires a write-scoped key. " +
+    "To check whether lots are current, use 'accounting recompute current' instead.",
   env: authEnv,
   options: workspaceOption,
   async run({ env: processEnv, options }) {
@@ -3151,6 +3235,7 @@ const transactions = Cli.create("transactions", {
 });
 
 transactions.command("list", {
+  mcp: readOnlyTool,
   description:
     "List transactions for your org with optional filters. Examples: " +
     "find ~$5k payment to Acme last month: { period: 'lastMonth', memo: 'Acme', minAmount: '4500', maxAmount: '5500', direction: 'outbound' }; " +
@@ -3266,6 +3351,7 @@ transactions.command("list", {
 });
 
 transactions.command("get", {
+  mcp: readOnlyTool,
   description:
     "Get details for a specific transaction. The item has the same shape as a 'transactions list' row, including dataType and its matching transactionData, merkleTransactionData or assetTransferData object. " +
     "A Splits transaction also carries calls (in transactionData, or per network in merkleTransactionData.chainTransactions[].transactionData): the exact to, value and data the account executes, with the decoded function and args when known. " +
@@ -3282,6 +3368,7 @@ transactions.command("get", {
 });
 
 transactions.command("memo", {
+  mcp: destructiveTool,
   description: "Set or clear the memo on a transaction",
   env: authEnv,
   args: z.object({
@@ -3387,6 +3474,7 @@ const applyPropertyOverlays = (
 };
 
 properties.command("set", {
+  mcp: destructiveTool,
   description:
     "Shallow-merge custom JSON metadata onto a transaction (≤ 500 chars minified).",
   env: authEnv,
@@ -3446,6 +3534,7 @@ properties.command("set", {
 });
 
 properties.command("replace", {
+  mcp: destructiveTool,
   description:
     "Atomically replace all custom JSON metadata on a transaction (≤ 500 chars minified). Skips read-before-write.",
   env: authEnv,
@@ -3486,6 +3575,7 @@ properties.command("replace", {
 });
 
 properties.command("clear", {
+  mcp: destructiveTool,
   description: "Clear all custom JSON metadata from a transaction.",
   env: authEnv,
   options: workspaceOption,
@@ -3504,6 +3594,7 @@ properties.command("clear", {
 transactions.command(properties);
 
 transactions.command("update-gas-estimation", {
+  mcp: destructiveTool,
   description:
     "Update gas estimates for an existing transaction. For multisig, run this when one signer remains: " +
     "it rotates the signingHash to the one the last signer must sign, including on a signer or network change proposal. " +
@@ -3530,6 +3621,7 @@ const create = Cli.create("create", {
 });
 
 create.command("transfer", {
+  mcp: additiveTool,
   description:
     "Create a token transfer proposal from a smart account. Specify amount in human-readable units (e.g. '100' for 100 USDC). Returns the proposal with gas estimates.",
   env: authEnv,
@@ -3719,6 +3811,7 @@ const createEarnProposal = async ({
 };
 
 create.command("earn-deposit", {
+  mcp: additiveTool,
   description:
     "Create a proposal, for a human signer to approve, that deposits an asset from a smart account into its Earn vault. Specify amount in human-readable asset units (e.g. '100' for 100 USDC). Returns the proposal with the previewed vault shares and a signUrl.",
   env: authEnv,
@@ -3730,6 +3823,7 @@ create.command("earn-deposit", {
 });
 
 create.command("earn-withdraw", {
+  mcp: additiveTool,
   description:
     "Create a proposal, for a human signer to approve, that withdraws an asset from an Earn vault back to the smart account. Specify amount in human-readable asset units (e.g. '100' for 100 USDC), not vault shares. Returns the proposal with the previewed vault shares and a signUrl.",
   env: authEnv,
@@ -3784,6 +3878,7 @@ const createAutoEarnProposal = async ({
   });
 
 create.command("auto-earn-on", {
+  mcp: additiveTool,
   description:
     "Create a proposal, for a human signer to approve, that turns auto-earn on for the whole workspace from the Treasury. It covers every network that qualifies now (autoEarn.eligibleChainIds in `settings get`); a background job then enrolls the Treasury and its operating accounts. Requires an org owner or a Treasury signer, and fails while another auto-earn proposal is pending. Returns the proposal with the chainIds it covers and a signUrl.",
   env: authEnv,
@@ -3795,6 +3890,7 @@ create.command("auto-earn-on", {
 });
 
 create.command("auto-earn-off", {
+  mcp: additiveTool,
   description:
     "Create a proposal, for a human signer to approve, that turns auto-earn off for the whole workspace from the Treasury. It covers every network where auto-earn is on (autoEarn.enabledChainIds in `settings get`) and stops auto-earn on every account that has it. Requires an org owner or a Treasury signer, and fails while another auto-earn proposal is pending. Returns the proposal with the chainIds it covers and a signUrl.",
   env: authEnv,
@@ -3806,6 +3902,7 @@ create.command("auto-earn-off", {
 });
 
 create.command("offramp", {
+  mcp: additiveTool,
   description:
     "Create a proposal that off-ramps USDC or EURC to one of the org's bank accounts through Bridge. Pick the bank with `offramp external-accounts`; it sets the chain, token, and recipient. Specify amount as the fiat the bank receives (minimum 10); the proposal sends that plus the off-ramp fee, and returns both the fee and the token amount sent. If the account holds the token in Earn or holds another token, pass --source-token to pay with it in the same proposal. Requires an owner-scoped API key for an org owner. Returns the proposal with the fee, the token amount sent, and a signUrl.",
   env: authEnv,
@@ -3889,6 +3986,7 @@ create.command("offramp", {
 });
 
 create.command("swap", {
+  mcp: additiveTool,
   description:
     "Create a proposal, for a human signer to approve, that sells an exact amount of one token for another, like the swap form in the web app. Pass destinationChainId to receive buyToken on another chain, which bridges the swap. The server fetches the quote and builds the calls. Specify amount in human-readable sellToken units (e.g. '100' for 100 USDC). Returns the proposal with the quoted buy amount and a signUrl.",
   env: authEnv,
@@ -3997,6 +4095,7 @@ create.command("swap", {
 });
 
 create.command("custom", {
+  mcp: additiveTool,
   description:
     "Create a transaction proposal with raw EVM calls. Use for any on-chain action including contract interactions, approvals, and swaps.",
   env: authEnv,
@@ -4102,6 +4201,7 @@ transactions.command(create);
 // -----------------------------------------------------------------------------
 
 transactions.command("cancel", {
+  mcp: destructiveTool,
   description:
     "Cancel a pending transaction proposal. Only works on proposals in CREATED or DRAFTED status.",
   env: authEnv,
@@ -4121,6 +4221,7 @@ transactions.command("cancel", {
 });
 
 transactions.command("sign", {
+  mcp: additiveTool,
   description:
     "Before signing a transaction you did not create, run 'transactions get <id>' and read its calls: they are what this signature authorizes, and the title and metadata are only the proposer's label. " +
     "Do not sign when the calls do not match what you were asked to approve. " +
@@ -4171,7 +4272,13 @@ const contacts = Cli.create("contacts", {
 });
 
 contacts.command("list", {
-  description: "Search or list contacts for your org",
+  mcp: readOnlyTool,
+  description:
+    "Search the org's address book: its saved contacts plus its own accounts that are not archived. " +
+    "Each row has the address, a label (the contact label, or else the account name), and sendRules " +
+    "(what a transfer to that address may send; an empty list allows any token on any chain). " +
+    "--q keeps rows whose label, account name, or address contains it, ignoring case; omit it to list everything. " +
+    "Returns at most 500 rows, with no paging. To name addresses you already have, use 'contacts lookup'.",
   env: authEnv,
   options: workspaceOption.extend({
     q: z
@@ -4187,7 +4294,12 @@ contacts.command("list", {
 });
 
 contacts.command("lookup", {
-  description: "Batch address lookup for contact info",
+  mcp: readOnlyTool,
+  description:
+    "Look up to 100 addresses at once against the org's saved contacts and its own accounts. " +
+    "Returns a map from each requested address to its address, label (the contact label, or else the account name, or else null), " +
+    "and sendRules (an empty list allows any token on any chain). Every requested address gets an entry, so a null label means the org has no name for it. " +
+    "To search by name, use 'contacts list'.",
   env: authEnv,
   options: workspaceOption.extend({
     addresses: z
@@ -4214,6 +4326,7 @@ const offramp = Cli.create("offramp", {
 });
 
 offramp.command("external-accounts", {
+  mcp: readOnlyTool,
   description:
     "List the bank accounts the org can off-ramp to, with the currency each receives and the chain and token the off-ramp sends. Pass an id to `transactions create offramp`. Requires an owner-scoped API key for an org owner.",
   env: authEnv,
@@ -4235,6 +4348,7 @@ const tokens = Cli.create("tokens", {
 });
 
 tokens.command("metadata", {
+  mcp: readOnlyTool,
   description: "Get token metadata (symbol, decimals) by address and chain",
   env: authEnv,
   options: workspaceOption.extend({
@@ -4254,6 +4368,7 @@ tokens.command("metadata", {
 });
 
 tokens.command("whitelist", {
+  mcp: readOnlyTool,
   description:
     "List your org's allowlisted tokens. Token allow/block lists affect display " +
     "and balance filtering only; they are not enforced at proposal or signing time.",
@@ -4266,6 +4381,7 @@ tokens.command("whitelist", {
 });
 
 tokens.command("blocklist", {
+  mcp: readOnlyTool,
   description:
     "List your org's blocked tokens. Token allow/block lists affect display " +
     "and balance filtering only; they are not enforced at proposal or signing time.",
@@ -4288,7 +4404,12 @@ const chains = Cli.create("chains", {
 });
 
 chains.command("list", {
-  description: "List all supported chains",
+  mcp: readOnlyTool,
+  description:
+    "List every chain Splits supports, in one response, with each one's chainId, displayName, slug, nativeCurrency, explorerUrl, " +
+    "tier (full: every feature works; partial: balances and transactions work, other features may not), " +
+    "capabilities (balances, transact, swap, bridge, accounting, nfts), and testnet flag. The list is the same for every org. " +
+    "For the networks enabled on the org, use 'accounts networks'; for one chain, use 'chains get'.",
   env: authEnv,
   options: workspaceOption,
   async run({ env: processEnv, options }) {
@@ -4298,7 +4419,11 @@ chains.command("list", {
 });
 
 chains.command("get", {
-  description: "Get chain info by ID",
+  mcp: readOnlyTool,
+  description:
+    "Get one chain by chainId, with the same fields as a 'chains list' row: displayName, slug, nativeCurrency, explorerUrl, tier, capabilities, and testnet. " +
+    "Fails when Splits does not list the chain. For every chain, use 'chains list'; " +
+    "for whether an account is in sync on each chain, use 'accounts chains'.",
   env: authEnv,
   options: workspaceOption,
   args: z.object({
@@ -4328,7 +4453,11 @@ const members = Cli.create("members", {
 });
 
 members.command("list", {
-  description: "List members of your org",
+  mcp: readOnlyTool,
+  description:
+    "List the org's members, people and agents, in one response: each one's userId, kind (HUMAN or AGENT), " +
+    "email (null for an agent), role (OWNER or MEMBER), displayName, and createdAt. " +
+    "Pass a userId to 'members signers' for that member's passkeys.",
   env: authEnv,
   options: workspaceOption,
   async run({ env: processEnv, options }) {
@@ -4338,6 +4467,7 @@ members.command("list", {
 });
 
 members.command("signers", {
+  mcp: readOnlyTool,
   description:
     "List passkey signers for a specific org member by user ID. " +
     "Use 'members list' first to find user IDs. Returns passkey IDs needed for 'accounts create'.",
@@ -4366,6 +4496,7 @@ const settings = Cli.create("settings", {
 });
 
 settings.command("get", {
+  mcp: readOnlyTool,
   description:
     "Get your org's settings: name, memo requirement, and auto-earn state (enabled and eligible chain ids, and any pending auto-earn transaction).",
   env: authEnv,
@@ -4387,7 +4518,11 @@ const automations = Cli.create("automations", {
 });
 
 automations.command("list", {
-  description: "List automations for your org",
+  mcp: readOnlyTool,
+  description:
+    "List every automation in the org, newest first, in one response: each one's id, name, memo, accountAddress " +
+    "(the account that receives and distributes), policy (its distribution settings, shaped by its type), and createdAt. " +
+    "Automation accounts do not appear in 'accounts list'. To add one, use 'automations create'; no command changes or deletes one.",
   env: authEnv,
   options: workspaceOption,
   async run({ env: processEnv, options }) {
@@ -4437,6 +4572,7 @@ const parseOutputsOption = (
 };
 
 automations.command("create", {
+  mcp: additiveTool,
   description:
     "Create an automation: a new account that distributes every balance it receives without a signature. Pass-through sends a share of each balance as-is to one address on the same chain; each output swaps and/or bridges its share to a token on a chain and sends it to an address. The pass-through percent plus the output percents must equal 100. Use --forwarder for a plain forwarding address. Requires an owner-scoped key.",
   env: authEnv,
@@ -4556,6 +4692,7 @@ const invoices = Cli.create("invoices", {
 });
 
 invoices.command("list", {
+  mcp: readOnlyTool,
   description:
     "List the org's invoices, newest first. Each invoice has a url where the payer views and pays it.",
   env: authEnv,
@@ -4577,7 +4714,12 @@ invoices.command("list", {
 });
 
 invoices.command("get", {
-  description: "Get an invoice by id",
+  mcp: readOnlyTool,
+  description:
+    "Get one of the org's invoices by id, with the same fields as an 'invoices list' row: invoiceNumber, " +
+    "status (CREATED, EMAIL_SENT, EMAIL_NOT_SENT, PAID, or VOID), the url where the payer views and pays it, " +
+    "accountAddress, payer and payee, amount, chainId, tokenAddress, dates, memo, attachments, payments, and scheduleId. " +
+    "Void invoices are returned too. To find an id, use 'invoices list'.",
   env: authEnv,
   args: z.object({
     id: z.string().uuid().describe("Invoice ID"),
@@ -4590,6 +4732,7 @@ invoices.command("get", {
 });
 
 invoices.command("create", {
+  mcp: additiveTool,
   description:
     "Create an invoice and email it to --payer-email right away. Without --payer-email, no email is sent. With --interval and --due-date-days, it also creates a schedule that emails a new invoice before each due date; when the first issue date is still in the future or the first due date has passed, only the schedule is created and the next daily run picks it up. Requires an owner-scoped key for an org owner and the Pro plan.",
   env: authEnv,
@@ -4712,6 +4855,7 @@ const feedback = Cli.create("feedback", {
 });
 
 feedback.command("send", {
+  mcp: additiveTool,
   description:
     "Send feedback to the Splits team about the API, this CLI, or the MCP server. " +
     "Use it when a command fails in a way its help does not explain, a capability is missing, " +
@@ -4762,6 +4906,7 @@ const org = Cli.create("org", {
 });
 
 org.command("create", {
+  mcp: additiveTool,
   description:
     "Start creating a new org. Sends a setup link to the provided email — complete org creation in the web UI.",
   env: publicEnv,

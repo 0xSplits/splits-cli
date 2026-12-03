@@ -10,9 +10,11 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 const hostedPath = fileURLToPath(new URL("./hosted.ts", import.meta.url));
+const cliPath = fileURLToPath(new URL("./cli.ts", import.meta.url));
 const mcpPublicUrl = "https://mcp.example.test/mcp";
 const backendDelayMs = 200;
 const reportDownloadUrl = "https://reports.example.test/report-1.csv";
@@ -314,6 +316,51 @@ test("tools/list leaves out the local-only tools and the server-local options", 
     }
   } finally {
     await client.close();
+  }
+});
+
+test("tools/list gives every hosted tool the same annotations as the local stdio server", async () => {
+  const local = new Client({ name: "test-local", version: "0.0.0" });
+  await local.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["--import", "tsx", cliPath, "--mcp"],
+      env: { ...process.env, HOME: home } as Record<string, string>,
+    }),
+  );
+  const hostedClient = await connect("token-annotations");
+  try {
+    const localTools = (await local.listTools()).tools;
+    assert.ok(localTools.length > servedToolNames.length);
+    for (const tool of localTools) {
+      assert.equal(
+        typeof tool.annotations?.readOnlyHint,
+        "boolean",
+        `${tool.name} has no readOnlyHint`,
+      );
+      if (tool.annotations?.readOnlyHint === false) {
+        assert.equal(
+          typeof tool.annotations.destructiveHint,
+          "boolean",
+          `${tool.name} has no destructiveHint`,
+        );
+      }
+    }
+    const localAnnotations = new Map(
+      localTools.map((tool) => [tool.name, tool.annotations]),
+    );
+    const { tools } = await hostedClient.listTools();
+    assert.equal(tools.length, servedToolNames.length);
+    for (const tool of tools) {
+      assert.deepEqual(
+        tool.annotations,
+        localAnnotations.get(tool.name),
+        `${tool.name} annotations differ`,
+      );
+    }
+  } finally {
+    await hostedClient.close();
+    await local.close();
   }
 });
 
