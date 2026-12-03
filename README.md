@@ -571,7 +571,7 @@ The MCP server exposes these tools:
 - `auth_create_key` / `auth_delete_key` / `auth_import_key` — Manage local EOA signing keys
 
 Every tool that calls the API takes an optional `workspace` argument, so one MCP server can work across several saved workspaces.
-Every tool carries MCP annotations: `readOnlyHint`, and on each write tool `destructiveHint`, which is true when the tool deletes, archives, revokes, cancels, removes, clears or overwrites something.
+Every tool carries MCP annotations: `readOnlyHint`, and on each write tool `destructiveHint`, which is true when the tool deletes, archives, revokes, cancels, removes, clears or overwrites something, switches the active workspace, or can execute a transaction onchain (`transactions_sign`).
 - `auth_register_signer` / `auth_signers` — Register and list EOA signers under the acting user
 - `members_list` — List org members
 - `members_signers` — List passkey signers for a member

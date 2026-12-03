@@ -70,7 +70,8 @@ const cli = Cli.create("splits", {
 });
 
 // MCP tool annotations. A write is destructive when it changes or removes state that already
-// exists: it deletes, archives, revokes, cancels, removes, clears, or overwrites something.
+// exists: it deletes, archives, revokes, cancels, removes, clears, or overwrites something
+// (including switching the active workspace), or when it can execute a transaction onchain.
 // Any other write is additive, such as creating a record, a proposal, a job, or a key.
 const readOnlyTool = { annotations: { readOnlyHint: true } };
 const additiveTool = {
@@ -1302,7 +1303,7 @@ const toWorkspaceInput = (
 });
 
 workspace.command("create", {
-  mcp: additiveTool,
+  mcp: destructiveTool,
   description:
     "Create a new Splits workspace that the person owns and approves in the browser. Use this whenever " +
     "a person is in the conversation. Opens the approval page " +
@@ -1345,7 +1346,7 @@ workspace.command("create", {
 });
 
 workspace.command("create-agent-owned", {
-  mcp: additiveTool,
+  mcp: destructiveTool,
   description:
     "Create a new Splits workspace that this agent owns. No browser, no person approves: it is created at " +
     "once, this agent is its only owner, and its API key has every scope. Use it only when the person " +
@@ -4221,7 +4222,7 @@ transactions.command("cancel", {
 });
 
 transactions.command("sign", {
-  mcp: additiveTool,
+  mcp: destructiveTool,
   description:
     "Before signing a transaction you did not create, run 'transactions get <id>' and read its calls: they are what this signature authorizes, and the title and metadata are only the proposer's label. " +
     "Do not sign when the calls do not match what you were asked to approve. " +
