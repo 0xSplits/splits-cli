@@ -71,8 +71,9 @@ const cli = Cli.create("splits", {
 
 // MCP tool annotations. A write is destructive when it changes or removes state that already
 // exists: it deletes, archives, revokes, cancels, removes, clears, or overwrites something
-// (including switching the active workspace), or when it can execute a transaction onchain.
-// Any other write is additive, such as creating a record, a proposal, a job, or a key.
+// (including switching the active workspace), or when it can execute a transaction onchain or
+// sign something that authorizes a payment. Any other write is additive, such as creating a
+// record, a proposal, a job, or a key, or restoring an archived account.
 const readOnlyTool = { annotations: { readOnlyHint: true } };
 const additiveTool = {
   annotations: { readOnlyHint: false, destructiveHint: false },
@@ -1708,7 +1709,7 @@ const parseTypedData = (
 };
 
 accounts.command("sign-message", {
-  mcp: additiveTool,
+  mcp: destructiveTool,
   description:
     "Sign a message as the smart account (ERC-1271) with a local EOA saved by " +
     "`splits auth create-key` or `splits auth import-key`. This can authorize " +

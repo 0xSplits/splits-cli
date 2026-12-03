@@ -569,9 +569,6 @@ The MCP server exposes these tools:
 - `workspace_create` — Create a new workspace through a browser approval: the person's email holds the root, this agent's key the treasury
 - `auth_workspaces` / `auth_use` — List saved workspaces, switch the active one
 - `auth_create_key` / `auth_delete_key` / `auth_import_key` — Manage local EOA signing keys
-
-Every tool that calls the API takes an optional `workspace` argument, so one MCP server can work across several saved workspaces.
-Every tool carries MCP annotations: `readOnlyHint`, and on each write tool `destructiveHint`, which is true when the tool deletes, archives, revokes, cancels, removes, clears or overwrites something, switches the active workspace, or can execute a transaction onchain (`transactions_sign`).
 - `auth_register_signer` / `auth_signers` — Register and list EOA signers under the acting user
 - `members_list` — List org members
 - `members_signers` — List passkey signers for a member
@@ -584,6 +581,9 @@ Every tool carries MCP annotations: `readOnlyHint`, and on each write tool `dest
 - `accounting_categorize_set` / `_revoke` / `_bulk` — Override the category on transfers and accrual lots
 - `accounting_imports_create` / `_list` / `_status` — Import an external address and poll its backfill
 - `accounting_recompute_current` / `_job` / `_run` — Track or force the lot recompute that applies assertion writes
+
+Every tool that calls the API takes an optional `workspace` argument, so one MCP server can work across several saved workspaces.
+Every tool carries MCP annotations: `readOnlyHint`, and on each write tool `destructiveHint`, which is true when the tool deletes, archives, revokes, cancels, removes, clears or overwrites something, switches the active workspace, or can execute a transaction onchain (`transactions_sign`) or authorize a payment (`accounts_sign-message`).
 
 ### Hosted MCP server
 
