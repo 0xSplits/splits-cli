@@ -136,10 +136,16 @@ const handleMcp = async (request: Request): Promise<Response> => {
   for (const { tool, inputSchema } of hostedTools) {
     server.registerTool(
       tool.name,
-      { description: tool.description, inputSchema },
+      {
+        description: tool.description,
+        inputSchema,
+        annotations: tool.annotations,
+      },
+      // incur reads the progress token from the v2 SDK's `extra.mcpReq._meta`; the v1 SDK passes it as `extra._meta`.
       (params, extra) =>
         Mcp.callTool(tool, params, {
-          extra,
+          extra: { mcpReq: { _meta: extra._meta } },
+          sendNotification: (notification) => extra.sendNotification(notification),
           name: cli.name,
           version,
           middlewares: [flagRejectedToken],

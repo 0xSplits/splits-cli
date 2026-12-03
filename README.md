@@ -569,8 +569,6 @@ The MCP server exposes these tools:
 - `workspace_create` — Create a new workspace through a browser approval: the person's email holds the root, this agent's key the treasury
 - `auth_workspaces` / `auth_use` — List saved workspaces, switch the active one
 - `auth_create_key` / `auth_delete_key` / `auth_import_key` — Manage local EOA signing keys
-
-Every tool that calls the API takes an optional `workspace` argument, so one MCP server can work across several saved workspaces.
 - `auth_register_signer` / `auth_signers` — Register and list EOA signers under the acting user
 - `members_list` — List org members
 - `members_signers` — List passkey signers for a member
@@ -584,9 +582,12 @@ Every tool that calls the API takes an optional `workspace` argument, so one MCP
 - `accounting_imports_create` / `_list` / `_status` — Import an external address and poll its backfill
 - `accounting_recompute_current` / `_job` / `_run` — Track or force the lot recompute that applies assertion writes
 
+Every tool that calls the API takes an optional `workspace` argument, so one MCP server can work across several saved workspaces.
+Every tool carries MCP annotations: `readOnlyHint`, and on each write tool `destructiveHint`, which is true when the tool deletes, archives, revokes, cancels, removes, clears or overwrites something, switches the active workspace, or can execute a transaction onchain (`transactions_sign`) or authorize a payment (`accounts_sign-message`).
+
 ### Hosted MCP server
 
-`dist/hosted.js` (`pnpm hosted` from source) serves the same tools over Streamable HTTP for remote clients such as ChatGPT. Every request carries its own `Authorization: Bearer <api key>`, and the tools call the API with that key. The server never reads `SPLITS_API_KEY`, a saved workspace, or `~/.splits`. Tools that need the server's disk or a local key are left out (login, workspaces, local signing keys, `transactions_sign`, `accounts_sign-message`, the two `_bulk` file imports, and `org_create`, which emails any address it is given), and so are the `workspace`, `out` and `force` arguments. When the API answers 401 to a request's key (invalid, expired or revoked), the server answers that HTTP request with 401 and the same `WWW-Authenticate` challenge as a request with no key, so an OAuth client refreshes its token. Other API errors, such as 403, 429 and 5xx, come back as tool errors.
+`dist/hosted.js` (`pnpm hosted` from source) serves the same tools over Streamable HTTP for remote clients such as ChatGPT. Every request carries its own `Authorization: Bearer <api key>`, and the tools call the API with that key. The server never reads `SPLITS_API_KEY`, a saved workspace, or `~/.splits`. Tools carry the same annotations as on the local server. Tools that need the server's disk or a local key are left out (login, workspaces, local signing keys, `transactions_sign`, `accounts_sign-message`, the two `_bulk` file imports, and `org_create`, which emails any address it is given), and so are the `workspace`, `out` and `force` arguments. When the API answers 401 to a request's key (invalid, expired or revoked), the server answers that HTTP request with 401 and the same `WWW-Authenticate` challenge as a request with no key, so an OAuth client refreshes its token. Other API errors, such as 403, 429 and 5xx, come back as tool errors.
 
 ```sh
 SPLITS_API_URL=https://server.production.splits.org SPLITS_MCP_URL=https://mcp.example.com/mcp PORT=3000 node dist/hosted.js
