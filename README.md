@@ -550,6 +550,8 @@ splits mcp add
 claude mcp add splits -e SPLITS_API_KEY=sk_read_... -- npx @splits/splits-cli --mcp
 ```
 
+If you ran `splits mcp add` with an earlier version of the CLI, run it again after upgrading to update the server command to `npx -y @splits/splits-cli --mcp`.
+
 The MCP server exposes these tools:
 - `transactions_list` — List transactions for your org
 - `transactions_get` — Get transaction details
