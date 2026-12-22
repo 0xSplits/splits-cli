@@ -63,6 +63,7 @@ const { version: cliVersion } = JSON.parse(
 const cli = Cli.create("splits", {
   version: cliVersion,
   description: "Splits CLI — programmatic access to the Splits platform",
+  mcp: { command: "npx -y @splits/splits-cli --mcp" },
 });
 
 const nonProdOnly = <Shape extends z.ZodRawShape>(shape: Shape): Shape =>
