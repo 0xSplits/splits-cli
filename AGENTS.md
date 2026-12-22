@@ -21,13 +21,11 @@ pnpm dev <command>                              # run locally via tsx (e.g. pnpm
 pnpm hosted                                     # run the hosted MCP server via tsx (needs SPLITS_API_URL and SPLITS_MCP_URL)
 pnpm build                                      # tsc → dist/ (non-prod build, keeps URL overrides)
 pnpm build:prod                                 # tsc → dist/ marked as the prod build (production API only)
-pnpm release                                    # patch bump + publish (runs build:prod via prepublishOnly)
-npm version minor && pnpm publish --access public   # minor release
-npm version major && pnpm publish --access public   # major release
+npm version patch --no-git-tag-version          # bump for a release PR (or minor, major); merging it starts the release
 npm pack --dry-run                              # preview published package contents
 ```
 
-`server.json` is the MCP Registry entry and pins the npm version. `npm version` updates it; if you bump `package.json` by hand, also run `node scripts/server-json-version.mjs --write`. `prepublishOnly` refuses to publish while the two differ. After each npm release, an 0xSplits org Owner publishes the new registry version (see `CONTRIBUTING.md`).
+`server.json` is the MCP Registry entry and pins the npm version. `npm version` updates it; if you bump `package.json` by hand, also run `node scripts/server-json-version.mjs --write`. The `Release` workflow refuses to release while the two differ. Merging a version bump starts it: it stages the package on npm for a maintainer to approve, then publishes the registry version, the image and the tag (see `CONTRIBUTING.md`).
 
 There are no lint or typecheck scripts — `pnpm build` (tsc in strict mode) is the only static check. `pnpm test` runs the `src/*.test.ts` unit tests with `node:test` (they are excluded from the build). Commands that hit the API need `SPLITS_API_KEY` or a workspace saved by `splits auth login`.
 
