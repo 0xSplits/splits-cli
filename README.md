@@ -550,10 +550,10 @@ splits mcp add
 claude mcp add splits -e SPLITS_API_KEY=sk_read_... -- npx @splits/splits-cli --mcp
 ```
 
-If you ran `splits mcp add` with an earlier CLI version, update the `splits` entry after upgrading:
+If you ran `splits mcp add` with CLI 0.7.0 or earlier, your `splits` entry runs `splits --mcp` through `npx`, `pnpx` or `bunx`. Update it after upgrading:
 
 - **Default entry:** Run `splits mcp add` again to register `npx -y @splits/splits-cli --mcp`.
-- **Customized entry:** Re-registering can remove settings such as `SPLITS_WORKSPACE`. Instead, change only `command` to `npx` and `args` to `["-y", "@splits/splits-cli", "--mcp"]` in your agent's config.
+- **Customized entry:** Re-registering can remove settings such as `SPLITS_WORKSPACE`. Instead, edit only the launch command, in your agent's existing format, so it runs `npx -y @splits/splits-cli --mcp`. In Claude Code, for example, set `command` to `npx` and `args` to `["-y", "@splits/splits-cli", "--mcp"]`.
 
 The MCP server exposes these tools:
 - `transactions_list` — List transactions for your org
