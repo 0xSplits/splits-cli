@@ -64,7 +64,7 @@ A release is one merged PR that bumps the version. The `Release` workflow (`.git
    - Open **Staged Packages** on npmjs.com. Approve only if the SHASUM there equals the one in that run's summary.
    - Reject it if you didn't expect a release, or if the run's stage step failed.
 
-   A matching SHASUM shows the staged package is what that run built from that commit. It says nothing about the code, so use the run's "Changes since" link to see what the release contains.
+   A matching SHASUM shows the staged package is the one that run built from that commit. It doesn't show the code is good. The run's "Changes since" link lists the source changes since the last version on npm.
 4. The workflow then publishes `server.json` to the [MCP Registry](https://registry.modelcontextprotocol.io) (the server is listed as `io.github.0xSplits/splits-cli`), pushes the `mcp:vX.Y.Z` image and creates the `vX.Y.Z` tag.
 
 The workflow waits 60 minutes for the approval. If it times out, approve the version, then choose **Re-run failed jobs** on the run.
@@ -88,12 +88,12 @@ No npm or registry tokens are stored. Both publishes use GitHub's OIDC identity 
 
 - **npm trusted publisher:** set on the package to this repo, workflow `release.yaml`, environment `release`, allowed to stage only.
 - **`release` environment:** set in the repo settings to deploy only from `main`. Without that rule, a copy of the workflow on any branch could stage a package.
-- **npm publishing access:** the package should be set to "Require two-factor authentication and disallow tokens", so a staged version approved with 2FA is the only way to publish.
+- **npm publishing access:** the package should be set to "Require two-factor authentication and disallow tokens", so a token can't publish. A maintainer with 2FA still can, which is what releasing by hand uses.
 - **MCP Registry:** `mcp-publisher login github-oidc` grants the `io.github.0xSplits/*` namespace to workflows in this org.
 
 ### Releasing by hand
 
-If the workflow can't run, a maintainer with publish rights on npm can release from a clean, up-to-date `main` at the version-bump commit:
+If the workflow can't run, a maintainer with publish rights on npm can release from a clean, up-to-date `main` at the version-bump commit. A release made this way has no provenance on npm.
 
 1. `pnpm install --frozen-lockfile`, then `pnpm publish --access public`. The `prepublishOnly` script refuses to publish while `server.json` and `package.json` have different versions, then runs `pnpm build:prod`.
 2. `git tag vX.Y.Z && git push origin vX.Y.Z`, which builds the image.

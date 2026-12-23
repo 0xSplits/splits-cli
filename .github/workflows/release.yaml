@@ -50,6 +50,11 @@ jobs:
           set -euo pipefail
           name="$(node -p 'require("./package.json").name')"
           version="$(node -p 'require("./package.json").version')"
+          # The version becomes a tag name and an image tag.
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json version must be X.Y.Z."
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
           # A push releases only when it changes the version, so a dependency
@@ -77,7 +82,7 @@ jobs:
 
           echo "release=true" >> "$GITHUB_OUTPUT"
 
-  # Dependencies are installed and tests run here, in a job that cannot publish.
+  # Dependencies are installed and run here, in a job that cannot publish.
   build:
     needs: "check"
     if: "needs.check.outputs.release == 'true'"
@@ -109,9 +114,6 @@ jobs:
       - name: "Install Dependencies"
         run: "pnpm install --frozen-lockfile"
 
-      - name: "Test"
-        run: "pnpm test"
-
       # npm skips prepublishOnly when it publishes a tarball, so the prod build runs here.
       - name: "Build"
         run: |
@@ -135,6 +137,11 @@ jobs:
           path: "${{ steps.pack.outputs.tarball }}"
           if-no-files-found: "error"
           overwrite: true
+
+      # After the package is packed and its hash recorded, so test code cannot
+      # change what gets staged. A failure here still stops the release.
+      - name: "Test"
+        run: "pnpm test"
 
   # npm accepts this job because it runs release.yaml in the `release`
   # environment, and that environment only deploys from main. It runs no code
@@ -181,8 +188,7 @@ jobs:
           # dependency code, so the build cannot change what the approver compares.
           repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           shasum="$(sha1sum "$TARBALL" | cut -d ' ' -f 1)"
-          tags="$(git ls-remote --tags --sort=-v:refname "$repo.git" "refs/tags/v*.*.*")"
-          previous="$(echo "$tags" | sed -n "1s|.*refs/tags/||p")"
+          previous="v$(npm view @splits/splits-cli version)"
 
           npm stage publish "./$TARBALL" --access public
 
