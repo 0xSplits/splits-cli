@@ -65,6 +65,13 @@ A release is one merged PR that bumps the version. The `Release` workflow (`.git
    - Reject it if you didn't expect a release, or if the run's stage step failed.
 
    A matching SHASUM shows the staged package is the one that run built from that commit. It doesn't show the code is good. The run's "Changes since" link lists the source changes since the last version on npm.
+
+   To check the contents too, build the package yourself from a clean checkout of that commit. The SHASUM should equal the staged one:
+
+   ```sh
+   pnpm install --frozen-lockfile && pnpm build:prod
+   shasum "$(npm pack --silent)"
+   ```
 4. The workflow then publishes `server.json` to the [MCP Registry](https://registry.modelcontextprotocol.io) (the server is listed as `io.github.0xSplits/splits-cli`), pushes the `mcp:vX.Y.Z` image and creates the `vX.Y.Z` tag.
 
 The workflow waits 60 minutes for the approval. If it times out, approve the version, then choose **Re-run failed jobs** on the run.
@@ -80,7 +87,7 @@ npm pack --dry-run
 - **A job failed:** choose **Re-run failed jobs** on the run. Finished jobs are not repeated, and a version already on npm or in the registry is skipped. Don't use **Re-run all jobs** while a version is staged and not yet approved.
 - **The fix needs a new commit:** cancel the old run if it is still waiting, and reject the staged version on npmjs.com if it isn't approved yet. Merge the fix, then start the workflow from the Actions tab on `main`. If the version was already approved, the image and tag come from the new commit, not the one on npm.
 - **The stage step fails to authenticate:** check the trusted publisher on npmjs.com. A new one expires unless it publishes within 2 days. Delete it, create it again, then re-run the failed jobs.
-- Don't push `v*.*.*` tags by hand. The tag marks a finished release, and the workflow stops when it finds a tag for a version that isn't on npm.
+- Don't push `v*.*.*` tags by hand. The tag marks a finished release, and the workflow stops when it finds a tag for a version that isn't on npm. Only a repo admin can move or delete a `v*` tag.
 
 ### How publishing is authorized
 
