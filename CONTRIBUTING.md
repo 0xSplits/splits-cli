@@ -87,7 +87,7 @@ npm pack --dry-run
 - **A job failed:** choose **Re-run failed jobs** on the run. Finished jobs are not repeated, and a version already on npm or in the registry is skipped. Don't use **Re-run all jobs** while a version is staged and not yet approved.
 - **The fix needs a new commit:** cancel the old run if it is still waiting, and reject the staged version on npmjs.com if it isn't approved yet. Merge the fix, then start the workflow from the Actions tab on `main`. If the version was already approved, the image and tag come from the new commit, not the one on npm.
 - **The stage step fails to authenticate:** check the trusted publisher on npmjs.com. A new one expires unless it publishes within 2 days. Delete it, create it again, then re-run the failed jobs.
-- Don't push `v*.*.*` tags by hand. The tag marks a finished release, and the workflow stops when it finds a tag for a version that isn't on npm.
+- Don't push `v*.*.*` tags by hand. The tag marks a finished release, and the workflow stops when it finds a tag for a version that isn't on npm. Only a repo admin can move or delete a `v*` tag.
 
 ### How publishing is authorized
 
