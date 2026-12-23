@@ -4,9 +4,18 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # The Release workflow calls this, because the tag it creates with the
+  # workflow token does not trigger the push event above.
+  workflow_call:
+    inputs:
+      tag:
+        description: "Image tag to push, such as v1.2.3"
+        required: true
+        type: "string"
 
 env:
   IMAGE_REPOSITORY: "mcp"
+  IMAGE_TAG: "${{ inputs.tag || github.ref_name }}"
 
 jobs:
   docker-push:
@@ -29,4 +38,4 @@ jobs:
         uses: "docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc" # v7.4.0
         with:
           push: true
-          tags: "${{ secrets.AWS_ACCOUNT_NUMBER }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/${{ env.IMAGE_REPOSITORY }}:${{ github.ref_name }}"
+          tags: "${{ secrets.AWS_ACCOUNT_NUMBER }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/${{ env.IMAGE_REPOSITORY }}:${{ env.IMAGE_TAG }}"

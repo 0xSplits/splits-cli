@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 
 // The MCP Registry entry in server.json pins the npm version, so it must match the
 // version we publish. With --write (the npm `version` hook) this copies the version
-// from package.json into server.json. Without it (prepublishOnly) it fails on any
-// mismatch, which catches a version bumped by hand.
+// from package.json into server.json. Without it (prepublishOnly and the Release
+// workflow) it fails on any mismatch, which catches a version bumped by hand.
 const pkgPath = fileURLToPath(new URL("../package.json", import.meta.url));
 const serverPath = fileURLToPath(new URL("../server.json", import.meta.url));
 

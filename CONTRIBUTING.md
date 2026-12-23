@@ -48,16 +48,26 @@ pnpm build:prod   # prod build: production API only; prepublishOnly runs this
 
 ## Release
 
-```sh
-# Patch release (0.0.1 -> 0.0.2)
-pnpm release
+A release is one merged PR that bumps the version. The `Release` workflow (`.github/workflows/release.yaml`) does the rest, and a maintainer approves the package on npm before it goes live.
 
-# Minor or major
-npm version minor && pnpm publish --access public
-npm version major && pnpm publish --access public
-```
+1. Bump the version and open a PR with that change:
 
-`npm version` bumps `package.json` and the versions in `server.json`, creates a git commit, and tags it. If you bump `package.json` by hand, run `node scripts/server-json-version.mjs --write` as well. The `prepublishOnly` script refuses to publish while `server.json` and `package.json` have different versions, then runs `pnpm build:prod`.
+   ```sh
+   npm version patch --no-git-tag-version   # or minor, major
+   ```
+
+   This updates `package.json` and the versions in `server.json`. Leave the tag to the workflow.
+
+2. Merge the PR. The workflow runs the tests, builds the prod package and stages it on npm. Nothing is public yet.
+3. Approve the staged version on [npmjs.com](https://www.npmjs.com) with 2FA:
+   - Open the `Release` run for the version bump's merge commit from the Actions tab. It should be a `push` on `main`.
+   - Open **Staged Packages** on npmjs.com. Approve only if the SHASUM there equals the one in that run's summary.
+   - Reject it if you didn't expect a release, or if the run's stage step failed.
+
+   A matching SHASUM shows the staged package is the one that run built from that commit. It doesn't show the code is good. The run's "Changes since" link lists the source changes since the last version on npm.
+4. The workflow then publishes `server.json` to the [MCP Registry](https://registry.modelcontextprotocol.io) (the server is listed as `io.github.0xSplits/splits-cli`), pushes the `mcp:vX.Y.Z` image and creates the `vX.Y.Z` tag.
+
+The workflow waits 60 minutes for the approval. If it times out, approve the version, then choose **Re-run failed jobs** on the run.
 
 Preview what will be published:
 
@@ -65,9 +75,26 @@ Preview what will be published:
 npm pack --dry-run
 ```
 
-### MCP Registry
+### When a release fails
 
-The MCP server is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.0xSplits/splits-cli`. The listing pins the npm version in `server.json`, so it does not follow new releases on its own. Published registry versions can't be edited. After each npm release:
+- **A job failed:** choose **Re-run failed jobs** on the run. Finished jobs are not repeated, and a version already on npm or in the registry is skipped. Don't use **Re-run all jobs** while a version is staged and not yet approved.
+- **The fix needs a new commit:** cancel the old run if it is still waiting, and reject the staged version on npmjs.com if it isn't approved yet. Merge the fix, then start the workflow from the Actions tab on `main`. If the version was already approved, the image and tag come from the new commit, not the one on npm.
+- **The stage step fails to authenticate:** check the trusted publisher on npmjs.com. A new one expires unless it publishes within 2 days. Delete it, create it again, then re-run the failed jobs.
+- Don't push `v*.*.*` tags by hand. The tag marks a finished release, and the workflow stops when it finds a tag for a version that isn't on npm.
 
-1. Run `mcp-publisher validate server.json`.
-2. As an 0xSplits org Owner, run `mcp-publisher login github --token <PAT>` with a classic PAT that has `read:org`, then `mcp-publisher publish`.
+### How publishing is authorized
+
+No npm or registry tokens are stored. Both publishes use GitHub's OIDC identity for the workflow run. The image push still uses the AWS secrets in the repo settings.
+
+- **npm trusted publisher:** set on the package to this repo, workflow `release.yaml`, environment `release`, allowed to stage only.
+- **`release` environment:** set in the repo settings to deploy only from `main`. Without that rule, a copy of the workflow on any branch could stage a package.
+- **npm publishing access:** the package should be set to "Require two-factor authentication and disallow tokens", so a token can't publish. A maintainer with 2FA still can, which is what releasing by hand uses.
+- **MCP Registry:** `mcp-publisher login github-oidc` grants the `io.github.0xSplits/*` namespace to workflows in this org.
+
+### Releasing by hand
+
+If the workflow can't run, a maintainer with publish rights on npm can release from a clean, up-to-date `main` at the version-bump commit. A release made this way has no provenance on npm.
+
+1. `pnpm install --frozen-lockfile`, then `pnpm publish --access public`. The `prepublishOnly` script refuses to publish while `server.json` and `package.json` have different versions, then runs `pnpm build:prod`.
+2. `git tag vX.Y.Z && git push origin vX.Y.Z`, which builds the image.
+3. As an 0xSplits org Owner, run `mcp-publisher login github --token <PAT>` with a classic PAT that has `read:org`, then `mcp-publisher publish`.

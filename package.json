@@ -18,8 +18,7 @@
     "build:prod": "tsc && node scripts/mark-prod-build.mjs",
     "test": "tsx --test src/*.test.ts",
     "version": "node scripts/server-json-version.mjs --write && git add server.json",
-    "prepublishOnly": "node scripts/server-json-version.mjs && pnpm build:prod",
-    "release": "npm version patch && pnpm publish --access public"
+    "prepublishOnly": "node scripts/server-json-version.mjs && pnpm build:prod"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.27.1",
