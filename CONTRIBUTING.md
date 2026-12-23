@@ -65,6 +65,13 @@ A release is one merged PR that bumps the version. The `Release` workflow (`.git
    - Reject it if you didn't expect a release, or if the run's stage step failed.
 
    A matching SHASUM shows the staged package is the one that run built from that commit. It doesn't show the code is good. The run's "Changes since" link lists the source changes since the last version on npm.
+
+   To check the contents too, build the package yourself from a clean checkout of that commit. The SHASUM should equal the staged one:
+
+   ```sh
+   pnpm install --frozen-lockfile && pnpm build:prod
+   shasum "$(npm pack --silent)"
+   ```
 4. The workflow then publishes `server.json` to the [MCP Registry](https://registry.modelcontextprotocol.io) (the server is listed as `io.github.0xSplits/splits-cli`), pushes the `mcp:vX.Y.Z` image and creates the `vX.Y.Z` tag.
 
 The workflow waits 60 minutes for the approval. If it times out, approve the version, then choose **Re-run failed jobs** on the run.
